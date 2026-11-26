@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { AxiosError } from "axios";
-import { Check, ChevronDown, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import API from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import type { MeasurementProfile } from "@/types";
+import SelectDropdown from "@/components/ui/SelectDropdown";
 
 export default function MeasurementsPage() {
   const { user, login, token } = useAuth();
   const [profiles, setProfiles] = useState<MeasurementProfile[]>([]);
   const [isCreating, setIsCreating] = useState(false);
-  const [isUnitMenuOpen, setIsUnitMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -174,76 +174,16 @@ export default function MeasurementsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Measurement Unit
-                </label>
-                <div
-                  className="relative"
-                  onBlur={(event) => {
-                    const nextTarget = event.relatedTarget as Node | null;
-                    if (!nextTarget || !event.currentTarget.contains(nextTarget)) {
-                      setIsUnitMenuOpen(false);
-                    }
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-haspopup="listbox"
-                    aria-expanded={isUnitMenuOpen}
-                    aria-label="Measurement unit"
-                    onClick={() => setIsUnitMenuOpen((open) => !open)}
-                    onKeyDown={(event) => {
-                      if (event.key === "ArrowDown") {
-                        event.preventDefault();
-                        setIsUnitMenuOpen(true);
-                      }
-                      if (event.key === "Escape") setIsUnitMenuOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-xl border bg-cream-50 px-4 py-2.5 text-left text-sm text-stone-800 outline-none transition focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20 ${
-                      isUnitMenuOpen
-                        ? "border-orange-500 bg-white ring-2 ring-orange-500/20"
-                        : "border-cream-200"
-                    }`}
-                  >
-                    <span>{unit === "inches" ? "Inches (in)" : "Centimeters (cm)"}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-stone-500 transition-transform ${
-                        isUnitMenuOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {isUnitMenuOpen && (
-                    <div
-                      role="listbox"
-                      aria-label="Measurement unit options"
-                      className="absolute left-0 top-full z-30 mt-2 w-full overflow-hidden rounded-xl border border-[#e7ddcc] bg-[#fffdf8] p-1.5 shadow-[0_14px_35px_rgba(72,51,27,0.16)]"
-                    >
-                      {[
-                        { value: "inches", label: "Inches (in)" },
-                        { value: "cm", label: "Centimeters (cm)" },
-                      ].map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          role="option"
-                          aria-selected={unit === option.value}
-                          onClick={() => {
-                            setUnit(option.value as "inches" | "cm");
-                            setIsUnitMenuOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-                            unit === option.value
-                              ? "bg-[#f3e9d8] font-semibold text-[#873b20]"
-                              : "text-stone-700 hover:bg-[#f8f1e6] hover:text-[#873b20]"
-                          }`}
-                        >
-                          <span>{option.label}</span>
-                          {unit === option.value && <Check className="h-4 w-4" />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <span className="mb-1 block text-sm font-medium text-gray-700">Measurement Unit</span>
+                <SelectDropdown
+                  label="Measurement unit"
+                  value={unit}
+                  onChange={setUnit}
+                  options={[
+                    { value: "inches", label: "Inches (in)" },
+                    { value: "cm", label: "Centimeters (cm)" },
+                  ]}
+                />
               </div>
             </div>
 

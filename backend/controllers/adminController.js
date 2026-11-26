@@ -307,8 +307,15 @@ exports.updateUserRole = async (req, res, next) => {
   try {
     const { userId } = req.params;
     const { role, branch } = req.body;
+    const allowedRoles = ["master-admin", "branch-manager", "tailor", "customer"];
 
-    // Prevent changing master-admin role
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Please choose a valid user role",
+      });
+    }
+
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({
@@ -324,17 +331,61 @@ exports.updateUserRole = async (req, res, next) => {
       });
     }
 
-    const updateData = { role };
-    if (role === "branch-manager" || role === "tailor") {
-      if (branch) updateData.branch = branch;
-    } else {
-      updateData.branch = undefined;
+    const requiresBranch = role === "branch-manager" || role === "tailor";
+    let selectedBranch = null;
+    if (requiresBranch) {
+      if (!mongoose.Types.ObjectId.isValid(branch)) {
+        return res.status(400).json({
+          status: "error",
+          message: "Select an active branch for this role",
+        });
+      }
+
+      selectedBranch = await Branch.findOne({ _id: branch, isActive: true }).select("_id manager");
+      if (!selectedBranch) {
+        return res.status(400).json({
+          status: "error",
+          message: "The selected branch is unavailable",
+        });
+      }
+
+      const currentManagerId = selectedBranch.manager?.toString();
+      if (role === "branch-manager" && currentManagerId && currentManagerId !== user._id.toString()) {
+        return res.status(409).json({
+          status: "error",
+          message: "That branch already has a manager. Reassign them before assigning another manager.",
+        });
+      }
     }
+
+    const previousBranchId = user.branch?.toString();
+    const nextBranchId = requiresBranch ? branch : null;
+    const isLeavingManagedBranch =
+      user.role === "branch-manager" &&
+      previousBranchId &&
+      (role !== "branch-manager" || previousBranchId !== nextBranchId);
+    if (isLeavingManagedBranch) {
+      await Branch.updateOne(
+        { _id: previousBranchId, manager: user._id },
+        { $unset: { manager: 1 } },
+      );
+    }
+
+    const updateData = requiresBranch
+      ? { $set: { role, branch } }
+      : { $set: { role }, $unset: { branch: 1 } };
 
     const updatedUser = await User.findByIdAndUpdate(userId, updateData, {
       new: true,
       runValidators: true,
     }).populate("branch", "name code");
+
+    if (role === "branch-manager") {
+      await Branch.updateOne(
+        { _id: branch, isActive: true },
+        { $set: { manager: user._id } },
+      );
+    }
 
     res.status(200).json({
       status: "success",

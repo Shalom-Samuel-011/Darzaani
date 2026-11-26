@@ -168,9 +168,13 @@ const findNearestBranchWithCartInventory = async (user, deliveryAddress, demoLoc
         if (!mongoose.isValidObjectId(demoLocationBranchId)) {
             throw new AppError(400, "Choose a valid demo delivery location.");
         }
-        const demoLocationBranch = await Branch.findOne({ _id: demoLocationBranchId, isActive: true }).select("location").lean();
+        const demoLocationBranch = await Branch.findOne({
+            _id: demoLocationBranchId,
+            code: /^DEL-CP-01$/i,
+            isActive: true,
+        }).select("location").lean();
         if (!demoLocationBranch?.location?.coordinates?.length) {
-            throw new AppError(400, "This demo delivery location is unavailable.");
+            throw new AppError(400, "The Connaught Place demo delivery location is unavailable.");
         }
         coordinates = demoLocationBranch.location.coordinates;
     } else {
@@ -179,8 +183,8 @@ const findNearestBranchWithCartInventory = async (user, deliveryAddress, demoLoc
         } catch {
             throw new AppError(503, "We could not check nearby atelier availability right now. Please retry shortly.");
         }
+        if (!coordinates) throw new AppError(400, "We could not locate this delivery address. Check the street, city, state, and PIN code.");
     }
-    if (!coordinates) throw new AppError(400, "We could not locate this delivery address. Check the street, city, state, and PIN code.");
 
     const garmentIds = [...new Set(user.cartItems.map((item) => item.garment.toString()))];
     const garments = await Garment.find({ _id: { $in: garmentIds } }).select("name isAvailable branchAvailability").lean();

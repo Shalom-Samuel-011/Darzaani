@@ -7,6 +7,7 @@ import { CalendarDays, Check, Clock3, X, MapPin, Loader } from "lucide-react";
 import API from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import type { Branch } from "@/types";
+import SelectDropdown from "@/components/ui/SelectDropdown";
 
 interface ConsultationDialogProps {
   open: boolean;
@@ -414,19 +415,18 @@ export default function ConsultationDialog({
                 )}
               </div>
               <div>
-                <label htmlFor="consultation-time" className="mb-1.5 block text-sm font-medium text-stone-700">Preferred time</label>
+                <p className="mb-1.5 text-sm font-medium text-stone-700">Preferred time</p>
                 <div className="relative">
                   <Clock3 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-                  <select
-                    id="consultation-time"
+                  <SelectDropdown
+                    label="Preferred time"
                     value={preferredTime}
-                    onChange={(event) => setPreferredTime(event.target.value)}
+                    onChange={setPreferredTime}
                     disabled={loadingTimeSlots || !preferredDate || !selectedBranch || !timeSlots.some((slot) => slot.available)}
-                    className="w-full appearance-none rounded-xl border border-[#e5dac8] bg-white py-3 pl-10 pr-9 text-sm text-stone-800 outline-none transition focus:border-orange-600 focus:ring-2 focus:ring-orange-500/15 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-500"
-                  >
-                    <option value="">{loadingTimeSlots ? "Checking availability…" : !preferredDate || !selectedBranch ? "Choose a date and atelier first" : timeSlotsError ? "Times unavailable" : timeSlots.some((slot) => slot.available) ? "Choose a time" : "No times available"}</option>
-                    {timeSlots.map((slot) => <option key={slot.key} value={slot.key} disabled={!slot.available}>{slot.label}{slot.available ? "" : " · Booked"}</option>)}
-                  </select>
+                    className="pl-10 pr-9"
+                    placeholder={loadingTimeSlots ? "Checking availability…" : !preferredDate || !selectedBranch ? "Choose a date and atelier first" : timeSlotsError ? "Times unavailable" : timeSlots.some((slot) => slot.available) ? "Choose a time" : "No times available"}
+                    options={timeSlots.map((slot) => ({ value: slot.key, label: `${slot.label}${slot.available ? "" : " · Booked"}`, disabled: !slot.available }))}
+                  />
                   {timeSlotsError ? <p role="alert" className="mt-1.5 text-xs text-red-600">{timeSlotsError}</p> : !loadingTimeSlots && preferredDate && selectedBranch && timeSlots.length > 0 && !timeSlots.some((slot) => slot.available) ? <p className="mt-1.5 text-xs text-stone-500">All consultation times are booked for this date. Please choose another date or atelier.</p> : <p className="mt-1.5 text-xs text-stone-500">One-hour appointments are available 9am–1pm and 2pm–8pm. The atelier is closed for lunch from 1pm to 2pm.</p>}
                   {validationErrors.preferredTime && <p className="mt-1.5 text-xs text-red-600">{validationErrors.preferredTime}</p>}
                 </div>
@@ -435,30 +435,30 @@ export default function ConsultationDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="consultation-type" className="mb-1.5 block text-sm font-medium text-stone-700">How would you like to meet?</label>
-                <select
-                  id="consultation-type"
+                <p className="mb-1.5 text-sm font-medium text-stone-700">How would you like to meet?</p>
+                <SelectDropdown
+                  label="How would you like to meet?"
                   value={consultationType}
-                  onChange={(event) => setConsultationType(event.target.value)}
-                  className="w-full rounded-xl border border-[#e5dac8] bg-white px-4 py-3 text-sm text-stone-800 outline-none transition focus:border-orange-600 focus:ring-2 focus:ring-orange-500/15"
-                >
-                  <option value="atelier">At the atelier</option>
-                  <option value="video">Video consultation</option>
-                </select>
+                  onChange={setConsultationType}
+                  options={[
+                    { value: "atelier", label: "At the atelier" },
+                    { value: "video", label: "Video consultation" },
+                  ]}
+                />
               </div>
               <div>
-                <label htmlFor="consultation-garment" className="mb-1.5 block text-sm font-medium text-stone-700">What are you interested in?</label>
-                <select
-                  id="consultation-garment"
+                <p className="mb-1.5 text-sm font-medium text-stone-700">What are you interested in?</p>
+                <SelectDropdown
+                  label="What are you interested in?"
                   value={garmentInterest}
-                  onChange={(event) => setGarmentInterest(event.target.value)}
-                  className="w-full rounded-xl border border-[#e5dac8] bg-white px-4 py-3 text-sm text-stone-800 outline-none transition focus:border-orange-600 focus:ring-2 focus:ring-orange-500/15"
-                >
-                  <option>Sarees & blouses</option>
-                  <option>Kurtis & sets</option>
-                  <option>Lehengas</option>
-                  <option>Something else</option>
-                </select>
+                  onChange={setGarmentInterest}
+                  options={[
+                    { value: "Sarees & blouses", label: "Sarees & blouses" },
+                    { value: "Kurtis & sets", label: "Kurtis & sets" },
+                    { value: "Lehengas", label: "Lehengas" },
+                    { value: "Something else", label: "Something else" },
+                  ]}
+                />
               </div>
             </div>
 

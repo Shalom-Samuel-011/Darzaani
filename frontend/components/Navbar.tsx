@@ -35,7 +35,7 @@ export default function Navbar() {
             </span>
           </Link>
 
-          <div className="hidden items-center gap-1 rounded-full border border-[#e3d8c6]/80 bg-white/35 p-1.5 md:flex">
+          <div className="hidden items-center gap-1 rounded-full border border-[#e3d8c6]/80 bg-white/35 p-1.5 lg:flex">
             {user?.role === "master-admin" ? (
               <>
                 <Link href="/admin" className={navLinkClass}>
@@ -69,6 +69,9 @@ export default function Navbar() {
                 )}
               </>
             )}
+            <Link href="/how-it-works" className={navLinkClass}>
+              How it works
+            </Link>
           </div>
 
           <div className="flex items-center gap-3 sm:gap-5">
@@ -129,7 +132,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
-              className="rounded-full border border-[#ded2bf] p-2 text-stone-700 transition hover:bg-white/70 md:hidden"
+              className="rounded-full border border-[#ded2bf] p-2 text-stone-700 transition hover:bg-white/70 lg:hidden"
               aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileMenuOpen}
             >
@@ -145,7 +148,7 @@ export default function Navbar() {
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.22, ease: "easeInOut" }}
-              className="overflow-hidden md:hidden"
+              className="overflow-hidden lg:hidden"
             >
               <div className="flex flex-col gap-1 border-t border-[#dfd4c1]/80 py-3">
                 {user?.role === "master-admin" ? (
@@ -181,6 +184,9 @@ export default function Navbar() {
                     )}
                   </>
                 )}
+                <Link href="/how-it-works" onClick={closeMobileMenu} className={navLinkClass}>
+                  How it works
+                </Link>
                 {!user && (
                   <Link href="/login" onClick={closeMobileMenu} className={navLinkClass}>
                     Log in

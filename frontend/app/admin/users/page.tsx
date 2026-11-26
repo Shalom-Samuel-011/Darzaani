@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import API from "@/lib/api";
-import StyledFilterDropdown from "@/components/admin/StyledFilterDropdown";
+import SelectDropdown from "@/components/ui/SelectDropdown";
 
 type AdminRole = "master-admin" | "branch-manager" | "tailor" | "customer";
 
@@ -25,12 +25,21 @@ interface AdminUser {
   branch?: string | { _id: string; name: string; code: string } | null;
 }
 
+interface UpdateRoleResponse {
+  data?: {
+    user?: AdminUser;
+  };
+}
+
 const roleLabels: Record<AdminRole, string> = {
   "master-admin": "Master admin",
   "branch-manager": "Branch manager",
   tailor: "Tailor",
   customer: "Customer",
 };
+
+const getBranchId = (branch: AdminUser["branch"]) =>
+  typeof branch === "string" ? branch : branch?._id || "";
 
 export default function AdminUsersPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -48,6 +57,28 @@ export default function AdminUsersPage() {
   const [usersPages, setUsersPages] = useState(0);
   const [usersTotal, setUsersTotal] = useState(0);
   const [usersRetry, setUsersRetry] = useState(0);
+  const [branchesError, setBranchesError] = useState("");
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [roleDraft, setRoleDraft] = useState<AdminRole>("customer");
+  const [roleBranchDraft, setRoleBranchDraft] = useState("");
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [roleSaveError, setRoleSaveError] = useState("");
+  const [roleSaveSuccess, setRoleSaveSuccess] = useState("");
+
+  const openUserDetails = (adminUser: AdminUser) => {
+    setSelectedUser(adminUser);
+    setRoleDraft(adminUser.role);
+    setRoleBranchDraft(getBranchId(adminUser.branch));
+    setRoleSaveError("");
+    setRoleSaveSuccess("");
+  };
+
+  const closeUserDetails = () => {
+    if (roleSaving) return;
+    setSelectedUser(null);
+    setRoleSaveError("");
+    setRoleSaveSuccess("");
+  };
 
   useEffect(() => {
     if (authLoading) return;
@@ -60,16 +91,34 @@ export default function AdminUsersPage() {
     let isCurrent = true;
     API.get("/branches")
       .then((response) => {
-        if (isCurrent) setBranches(response.data.data?.branches || []);
+        if (!isCurrent) return;
+        setBranches(response.data.data?.branches || []);
+        setBranchesError("");
       })
-      .catch(() => {
-        if (isCurrent) setBranches([]);
+      .catch((err) => {
+        if (!isCurrent) return;
+        const apiError = err as { response?: { data?: { message?: string } } };
+        setBranchesError(apiError.response?.data?.message || "Could not load branches. Please try again.");
       });
 
     return () => {
       isCurrent = false;
     };
   }, [authLoading, user, router]);
+
+  useEffect(() => {
+    if (!selectedUser) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !roleSaving) {
+        setSelectedUser(null);
+        setRoleSaveError("");
+        setRoleSaveSuccess("");
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedUser, roleSaving]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -116,6 +165,55 @@ export default function AdminUsersPage() {
     };
   }, [authLoading, user, usersRetry, usersPage, usersRole, usersBranch, usersSearchQuery]);
 
+  const handleRoleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedUser) return;
+
+    const requiresBranch = roleDraft === "branch-manager" || roleDraft === "tailor";
+    if (requiresBranch && !roleBranchDraft) {
+      setRoleSaveError("Select a branch for this role.");
+      return;
+    }
+
+    setRoleSaving(true);
+    setRoleSaveError("");
+    setRoleSaveSuccess("");
+    try {
+      const response = await API.patch<UpdateRoleResponse>(
+        `/admin/users/${selectedUser._id}/role`,
+        {
+          role: roleDraft,
+          ...(requiresBranch ? { branch: roleBranchDraft } : {}),
+        },
+      );
+      const updatedUser = response.data.data?.user;
+      if (!updatedUser) {
+        throw new Error("The server did not return the updated account. Please refresh and try again.");
+      }
+
+      setAdminUsers((current) =>
+        current.map((adminUser) => adminUser._id === updatedUser._id ? updatedUser : adminUser),
+      );
+      setSelectedUser(updatedUser);
+      setRoleDraft(updatedUser.role);
+      setRoleBranchDraft(getBranchId(updatedUser.branch));
+      setRoleSaveSuccess("User role updated.");
+      setUsersRetry((current) => current + 1);
+    } catch (err) {
+      const apiError = err as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
+      setRoleSaveError(
+        apiError.response?.data?.message ||
+          apiError.message ||
+          "Could not update this user's role. Please try again.",
+      );
+    } finally {
+      setRoleSaving(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fdfcf8]">
@@ -141,6 +239,18 @@ export default function AdminUsersPage() {
     );
   }
 
+  const selectedUserBranchId = selectedUser ? getBranchId(selectedUser.branch) : "";
+  const selectedUserBranchName = selectedUser
+    ? typeof selectedUser.branch === "object" && selectedUser.branch
+      ? selectedUser.branch.name
+      : branches.find((branch) => branch._id === selectedUserBranchId)?.name || "Not assigned"
+    : "";
+  const roleRequiresBranch = roleDraft === "branch-manager" || roleDraft === "tailor";
+  const roleHasChanges = selectedUser
+    ? roleDraft !== selectedUser.role ||
+      (roleRequiresBranch && roleBranchDraft !== selectedUserBranchId)
+    : false;
+
   return (
     <div className="min-h-screen bg-[#fdfcf8] px-5 py-8 text-stone-900 sm:px-8">
       <main className="mx-auto max-w-7xl">
@@ -149,6 +259,7 @@ export default function AdminUsersPage() {
             <Link href="/admin" className="text-sm font-medium text-orange-800 hover:underline">← Admin dashboard</Link>
             <h1 className="mt-3 font-serif text-3xl font-semibold">Users &amp; Team</h1>
             <p className="mt-1 text-sm text-stone-500">Customers, tailors, branch managers, and administrators</p>
+            <p className="mt-1 text-sm text-stone-500">Select any account to review its details and update its role or branch.</p>
           </div>
           <span className="text-sm text-stone-500" aria-live="polite">
             {usersTotal} {usersTotal === 1 ? "account" : "accounts"}
@@ -167,7 +278,7 @@ export default function AdminUsersPage() {
                 className="w-full bg-transparent text-sm text-stone-800 outline-none placeholder:text-stone-400"
               />
             </label>
-            <StyledFilterDropdown
+            <SelectDropdown
               label="Filter by user role"
               value={usersRole}
               options={[
@@ -179,7 +290,7 @@ export default function AdminUsersPage() {
                 setUsersPage(1);
               }}
             />
-            <StyledFilterDropdown
+            <SelectDropdown
               label="Filter by branch"
               value={usersBranch}
               options={[
@@ -216,8 +327,20 @@ export default function AdminUsersPage() {
                   adminUsers.map((adminUser) => {
                     const assignedBranch = typeof adminUser.branch === "object" ? adminUser.branch : null;
                     return (
-                      <tr key={adminUser._id} className="transition-colors hover:bg-[#fdfcf8]">
-                        <td className="px-6 py-4 text-sm font-medium text-stone-900">{adminUser.name}</td>
+                      <tr key={adminUser._id} onClick={() => openUserDetails(adminUser)} className="cursor-pointer transition-colors hover:bg-[#fdfcf8]">
+                        <td className="px-6 py-4 text-sm font-medium text-stone-900">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openUserDetails(adminUser);
+                            }}
+                            aria-label={`View details for ${adminUser.name}`}
+                            className="text-left hover:text-orange-800 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600"
+                          >
+                            {adminUser.name}
+                          </button>
+                        </td>
                         <td className="px-6 py-4 text-sm text-stone-600">{adminUser.email}</td>
                         <td className="px-6 py-4 text-sm text-stone-600">{adminUser.phone || "—"}</td>
                         <td className="px-6 py-4">
@@ -249,6 +372,130 @@ export default function AdminUsersPage() {
           )}
         </section>
       </main>
+      {selectedUser && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-stone-950/55 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeUserDetails();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-details-title"
+            className="my-auto max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#e8dcc8] bg-[#fffdf8] shadow-2xl"
+          >
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#e8dcc8] bg-[#fffdf8]/95 px-6 py-5 backdrop-blur">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-orange-800">User account</p>
+                <h2 id="user-details-title" className="mt-1 font-serif text-2xl text-stone-900">{selectedUser.name}</h2>
+                <p className="mt-1 text-sm text-stone-500">Review account details and manage role access.</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close user details"
+                disabled={roleSaving}
+                onClick={closeUserDetails}
+                className="rounded-full p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 p-6 sm:grid-cols-2">
+              {[
+                ["Email", selectedUser.email],
+                ["Phone", selectedUser.phone || "Not provided"],
+                ["Current role", roleLabels[selectedUser.role]],
+                ["Current branch", selectedUserBranchName],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-[#eee5d7] bg-white p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</p>
+                  <p className="mt-1 break-words text-sm font-medium text-stone-800">{value}</p>
+                </div>
+              ))}
+            </div>
+
+            {selectedUser.role === "master-admin" ? (
+              <p className="mx-6 mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                Master Admin roles cannot be changed from this screen.
+              </p>
+            ) : (
+              <form onSubmit={handleRoleSubmit} className="space-y-5 border-t border-[#eee5d7] p-6">
+                <div>
+                  <span className="mb-1.5 block text-sm font-medium text-stone-700">New role</span>
+                  <SelectDropdown
+                    label="New role"
+                    value={roleDraft}
+                    onChange={(value) => {
+                      setRoleDraft(value);
+                      setRoleSaveError("");
+                      setRoleSaveSuccess("");
+                    }}
+                    disabled={roleSaving}
+                    options={Object.entries(roleLabels).map(([value, label]) => ({ value: value as AdminRole, label }))}
+                  />
+                </div>
+
+                {roleDraft === "master-admin" && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                    Master Admin grants platform-wide access. Assign this role only to trusted administrators.
+                  </p>
+                )}
+
+                {roleRequiresBranch && (
+                  <div>
+                    <span className="mb-1.5 block text-sm font-medium text-stone-700">Assigned branch</span>
+                    <SelectDropdown
+                      label="Assigned branch"
+                      value={roleBranchDraft}
+                      onChange={(value) => {
+                        setRoleBranchDraft(value);
+                        setRoleSaveError("");
+                        setRoleSaveSuccess("");
+                      }}
+                      disabled={roleSaving || Boolean(branchesError)}
+                      placeholder="Select a branch"
+                      options={branches.map((branch) => ({ value: branch._id, label: `${branch.name} (${branch.code})` }))}
+                    />
+                    {branchesError ? (
+                      <span role="alert" className="mt-1.5 block text-xs text-red-700">{branchesError}</span>
+                    ) : branches.length === 0 ? (
+                      <span className="mt-1.5 block text-xs text-stone-500">No branches are available. Add a branch before assigning this role.</span>
+                    ) : null}
+                  </div>
+                )}
+
+                {roleSaveError && (
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{roleSaveError}</p>
+                )}
+                {roleSaveSuccess && (
+                  <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{roleSaveSuccess}</p>
+                )}
+
+                <div className="flex flex-col-reverse justify-end gap-3 border-t border-[#eee5d7] pt-5 sm:flex-row">
+                  <button
+                    type="button"
+                    disabled={roleSaving}
+                    onClick={closeUserDetails}
+                    className="rounded-xl border border-[#e8dcc8] px-5 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-white disabled:opacity-50"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={roleSaving || !roleHasChanges || (roleRequiresBranch && (!roleBranchDraft || Boolean(branchesError)))}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#873b20] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {roleSaving && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+                    {roleSaving ? "Saving role..." : "Save role"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

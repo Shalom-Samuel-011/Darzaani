@@ -53,9 +53,13 @@ export default function GoogleAuthButton({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const isLocalGoogleAuthEnabled =
+    process.env.NODE_ENV !== "development" ||
+    process.env.NEXT_PUBLIC_GOOGLE_AUTH_LOCAL_ENABLED === "true";
+  const googleAuthEnabled = Boolean(clientId) && isLocalGoogleAuthEnabled;
 
   useEffect(() => {
-    if (!clientId) return;
+    if (!googleAuthEnabled || !clientId) return;
 
     let cancelled = false;
     const renderGoogleButton = () => {
@@ -114,11 +118,11 @@ export default function GoogleAuthButton({
       cancelled = true;
       existingScript?.removeEventListener("load", renderGoogleButton);
     };
-  }, [clientId, login, router, variant]);
+  }, [clientId, googleAuthEnabled, login, router, variant]);
 
   return (
     <div className={className}>
-      {clientId ? (
+      {googleAuthEnabled ? (
         <div
           ref={buttonRef}
           aria-label={buttonText}
@@ -126,7 +130,9 @@ export default function GoogleAuthButton({
         />
       ) : (
         <p className="rounded-xl border border-stone-200 bg-white px-4 py-3 text-center text-xs text-stone-500">
-          Google sign-in is unavailable until it is configured.
+          {clientId && !isLocalGoogleAuthEnabled
+            ? "Google sign-in is disabled in local development. Use the demo credentials above."
+            : "Google sign-in is unavailable until it is configured."}
         </p>
       )}
       {loading && <p className="mt-2 text-center text-xs text-stone-500">Signing in with Google…</p>}

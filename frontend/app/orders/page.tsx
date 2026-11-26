@@ -6,7 +6,7 @@ import { AxiosError } from "axios";
 import API from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { Order } from "@/types";
-import FilterDropdown from "@/components/ui/FilterDropdown";
+import SelectDropdown from "@/components/ui/SelectDropdown";
 
 const ORDER_STEPS = [
     { key: "order_placed", label: "Placed" },
@@ -119,7 +119,7 @@ export default function OrdersPage() {
                         Order updates appear automatically while this page is open.
                     </p>
                 </div>
-                <FilterDropdown
+                <SelectDropdown
                     label="Filter orders by status"
                     value={statusFilter}
                     options={CUSTOMER_STATUS_OPTIONS}

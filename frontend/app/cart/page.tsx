@@ -10,7 +10,9 @@ import { useAuth } from "@/context/AuthContext";
 import type { Branch } from "@/types";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import AdminActionDropdown from "@/components/admin/AdminActionDropdown";
+import SelectDropdown from "@/components/ui/SelectDropdown";
+
+const DEMO_CHECKOUT_PHONE = "+91 98765 43210";
 
 declare global {
   interface Window {
@@ -60,7 +62,22 @@ export default function CartPage() {
     if (!isDemoCustomer) return;
     let active = true;
     API.get("/branches").then((response) => {
-      if (active) setDemoBranches(response.data.data.branches || []);
+      if (active) {
+        const branches: Branch[] = response.data.data.branches || [];
+        const connaughtPlace = branches.find((branch) => branch.code.toUpperCase() === "DEL-CP-01");
+        setDemoBranches(connaughtPlace ? [connaughtPlace] : []);
+        if (connaughtPlace) {
+          setSelectedDemoBranch(connaughtPlace._id);
+          setAddress((current) => ({
+            ...current,
+            street: connaughtPlace.address.street,
+            city: connaughtPlace.address.city,
+            state: connaughtPlace.address.state,
+            pincode: connaughtPlace.address.pincode,
+            phone: DEMO_CHECKOUT_PHONE,
+          }));
+        }
+      }
     }).catch(() => {
       if (active) setDemoBranches([]);
     });
@@ -81,7 +98,7 @@ export default function CartPage() {
 
   const updateAddress = (field: keyof typeof address, value: string) => {
     setAddress((current) => ({ ...current, [field]: value }));
-    setSelectedDemoBranch("");
+    if (field !== "phone") setSelectedDemoBranch("");
     setCheckoutRequestId("");
     setCheckoutError("");
   };
@@ -322,20 +339,19 @@ export default function CartPage() {
               </p>
               <form className="mt-6 space-y-3" onSubmit={(event) => { event.preventDefault(); void beginCheckout(); }}>
                 <h3 className="font-serif text-xl text-stone-900">Delivery details</h3>
-                <p className="text-xs leading-5 text-stone-500">At checkout, nearby branch availability is checked automatically. If a piece is unavailable everywhere, we’ll let you know.</p>
+                <p className="text-xs leading-5 text-stone-500">For regular addresses, we geocode the street, city, state, and PIN code. The Connaught Place demo uses that branch’s saved map pin. In either case, active ateliers are checked nearest-first, and your order goes to the closest one with every selected piece in stock. If no atelier can fulfill the full bag, we’ll let you know.</p>
                 {isDemoCustomer && demoBranches.length > 0 && <div className="rounded-xl border border-dashed border-orange-300 bg-orange-50/60 p-3">
                   <p className="text-xs font-medium text-stone-700">Demo delivery location</p>
                   <div className="mt-1.5">
-                    <AdminActionDropdown
-                      label="Choose a demo delivery location"
+                    <SelectDropdown
+                      label="Choose the Connaught Place demo address"
                       value={selectedDemoBranch}
-                      placeholder="Choose a sample branch address"
-                      fullWidth
+                      placeholder="Choose Connaught Place"
                       options={demoBranches.map((branch) => ({ value: branch._id, label: `${branch.name} — ${branch.address.city}` }))}
                       onChange={selectDemoBranch}
                     />
                   </div>
-                  <span className="mt-1.5 block leading-5 text-stone-500">Uses the branch’s saved map pin to find the nearest atelier with every selected piece in stock.</span>
+                  <span className="mt-1.5 block leading-5 text-stone-500">Connaught Place address and sample contact number are filled in for the demo, so you can follow the order with the CP branch-manager account.</span>
                 </div>}
                 {([
                   ["street", "Street address"], ["city", "City"], ["state", "State"],
@@ -357,6 +373,24 @@ export default function CartPage() {
                   </label>
                 ))}
                 {checkoutError && <div className={`rounded-xl border px-3.5 py-3 text-sm ${inventoryBlocked ? "border-amber-200 bg-amber-50 text-amber-900" : "border-red-200 bg-red-50 text-red-700"}`} role="alert"><p>{checkoutError}</p>{inventoryBlocked && <button type="button" onClick={() => { setInventoryBlockedKey(""); setCheckoutError(""); }} className="mt-2 font-semibold underline underline-offset-2">Check availability again</button>}</div>}
+                {isDemoCustomer && <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3 text-xs leading-5 text-stone-700" aria-label="Razorpay test payment instructions">
+                  <p className="font-semibold text-stone-900">Recruiter demo · Razorpay Test Mode</p>
+                  <p className="mt-1">Choose Card in checkout and use these test details:</p>
+                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3">
+                    <dt>Card number</dt><dd className="font-semibold text-stone-900">4100 2800 0000 1007</dd>
+                    <dt>Expiry</dt><dd>e.g. 12/30</dd>
+                    <dt>CVV</dt><dd>e.g. 123</dd>
+                  </dl>
+                  <p className="mt-2">On the test bank page, enter 1234 as the OTP to simulate success. No real payment is made.</p>
+                  <a
+                    href="https://razorpay.com/docs/payments/payments/test-card-details/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block font-semibold text-orange-900 underline underline-offset-2"
+                  >
+                    Razorpay test card guide
+                  </a>
+                </div>}
                 <button
                   type="submit"
                   disabled={isCheckingOut || !checkoutScriptReady || !user || inventoryBlocked}

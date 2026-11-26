@@ -8,6 +8,7 @@ import type { FormEvent } from "react";
 import type { AxiosError } from "axios";
 import { ArrowRight, Clock3, Plus, Ruler, Search, X } from "lucide-react";
 import API from "@/lib/api";
+import SelectDropdown from "@/components/ui/SelectDropdown";
 import type { Garment } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 
@@ -136,7 +137,6 @@ export default function CatalogPage() {
   const [isSavingDress, setIsSavingDress] = useState(false);
   const [createDressError, setCreateDressError] = useState("");
   const [newItemCategory, setNewItemCategory] = useState("");
-  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
   const imageObjectUrls = useRef(new Set<string>());
 
@@ -188,7 +188,6 @@ export default function CatalogPage() {
       clearSelectedImages();
       setIsAddDressOpen(false);
       setNewItemCategory("");
-      setIsCategoryMenuOpen(false);
       setSelectedCategory("All pieces");
       setSearch("");
       setCurrentPage(1);
@@ -364,7 +363,6 @@ export default function CatalogPage() {
                 onClick={() => {
                   setCreateDressError("");
                   setNewItemCategory("");
-                  setIsCategoryMenuOpen(false);
                   clearSelectedImages();
                   setIsAddDressOpen(true);
                 }}
@@ -478,43 +476,18 @@ export default function CatalogPage() {
                 Item name
                 <input name="name" required maxLength={100} className="mt-1.5 w-full rounded-xl border border-[#ded2bf] bg-white px-4 py-3 text-sm outline-none focus:border-orange-700" />
               </label>
-              <div className="relative text-sm font-medium text-stone-700">
-                <span id="new-item-category-label">Category</span>
-                <button
-                  type="button"
-                  aria-labelledby="new-item-category-label"
-                  aria-haspopup="listbox"
-                  aria-expanded={isCategoryMenuOpen}
-                  onClick={() => setIsCategoryMenuOpen((open) => !open)}
-                  className={`mt-1.5 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none transition focus:ring-2 focus:ring-orange-200 ${isCategoryMenuOpen ? "border-orange-700" : "border-[#ded2bf] hover:border-orange-400"}`}
-                >
-                  <span className={newItemCategory ? "text-stone-800" : "text-stone-400"}>
-                    {newItemCategory || "Select a category"}
-                  </span>
-                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className={`h-4 w-4 text-stone-600 transition-transform ${isCategoryMenuOpen ? "rotate-180" : ""}`}>
-                    <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-                {isCategoryMenuOpen && (
-                  <div role="listbox" aria-labelledby="new-item-category-label" className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-[#e7ddcc] bg-[#fffdf8] p-1.5 shadow-xl shadow-stone-900/10">
-                    {garmentCategories.map((category) => (
-                      <button
-                        key={category}
-                        type="button"
-                        role="option"
-                        aria-selected={newItemCategory === category}
-                        onClick={() => {
-                          setNewItemCategory(category);
-                          setIsCategoryMenuOpen(false);
-                          setCreateDressError("");
-                        }}
-                        className={`w-full rounded-xl px-3.5 py-2.5 text-left transition ${newItemCategory === category ? "bg-orange-50 font-semibold text-orange-900" : "text-stone-700 hover:bg-[#f7f1e6] hover:text-stone-900"}`}
-                      >
-                        {category}
-                      </button>
-                    ))}
-                  </div>
-                )}
+              <div className="text-sm font-medium text-stone-700">
+                <span className="mb-1.5 block">Category</span>
+                <SelectDropdown
+                  label="Category"
+                  value={newItemCategory}
+                  placeholder="Select a category"
+                  options={garmentCategories.map((category) => ({ value: category, label: category }))}
+                  onChange={(value) => {
+                    setNewItemCategory(value);
+                    setCreateDressError("");
+                  }}
+                />
               </div>
               <label className="block text-sm font-medium text-stone-700">
                 Description

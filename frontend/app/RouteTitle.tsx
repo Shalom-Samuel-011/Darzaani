@@ -11,6 +11,7 @@ const routeTitles: Record<string, string> = {
     "/cart": "Shopping Cart",
     "/orders": "My Orders",
     "/login": "Log In",
+    "/how-it-works": "How It Works",
     "/signup": "Create Account",
     "/forgot-password": "Forgot Password",
     "/reset-password": "Reset Password",
