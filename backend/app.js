@@ -29,6 +29,7 @@ app.use(
             return callback(new Error("Not allowed by CORS"));
         },
         credentials: true,
+        maxAge: 600,
     })
 );
 app.use("/uploads", express.static(path.join(__dirname, "uploads"), { maxAge: "1y", immutable: true }));

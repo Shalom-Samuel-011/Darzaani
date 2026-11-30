@@ -17,15 +17,21 @@ const signToken = (id) => {
 // Helper function to create and send token response
 const createSendToken = (user, statusCode, res) => {
     const token = signToken(user._id);
-
-    // Hide password from JSON response
-    user.password = undefined;
+    const publicUser = {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        branch: user.branch,
+        measurements: user.measurements,
+    };
 
     res.status(statusCode).json({
         status: "success",
         token,
         data: {
-            user,
+            user: publicUser,
         },
     });
 };
@@ -52,7 +58,9 @@ exports.login = async (req, res, next) => {
         return next(new AppError(400, "Please provide email and password!"));
     }
 
-    const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
+    const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
+        "+password -cartItems",
+    );
 
     if (!user) return next(new AppError(401, "Incorrect email or password"));
 

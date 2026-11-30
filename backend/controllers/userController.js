@@ -4,10 +4,12 @@ const AppError = require("../utils/appError");
 // Import your catchAsync wrapper if you use one (e.g., require("../utils/catchAsync"))
 
 exports.fetchMe = async function (req, res, next) {
+    const { _id, name, email, phone, role, branch, measurements } = req.user;
+
     res.status(200).json({
         status: "success",
         data: {
-            user: req.user,
+            user: { _id, name, email, phone, role, branch, measurements },
         },
     });
 };
